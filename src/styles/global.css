@@ -1,0 +1,353 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---- CSS-переменные для тем ----
+   Палитра вдохновлена сайтом ФГБУ «НМИЦ радиологии» (new.nmicr.ru):
+   медицинский синий, голубые акценты, красный для предупреждений.
+   При необходимости подправьте HEX-коды прямо здесь. */
+:root {
+  --bg: #0b1626;
+  --surface: #12233a;
+  --surface-hover: #1a3050;
+  --border: #24405f;
+  --text: #eaf2fa;
+  --text-secondary: #8fa9c4;
+  --accent: #3d9be9;
+  --accent-hover: #5fb0f2;
+  --navy: #0e2a47;
+  --danger: #e4453a;
+  --warning: #e8930c;
+  --success: #27b065;
+
+  /* ---- События календаря: 6 оттенков ----
+     Параллельные брони одного часа получают разные оттенки.
+     Набор задан переменными, поэтому в светлой теме текст остаётся читаемым. */
+  --evt-0-bg: rgba(61, 155, 233, 0.22);
+  --evt-0-bd: rgba(95, 176, 242, 0.75);
+  --evt-0-fg: #d5e9fb;
+  --evt-1-bg: rgba(139, 92, 246, 0.22);
+  --evt-1-bd: rgba(167, 139, 250, 0.75);
+  --evt-1-fg: #e4dcfd;
+  --evt-2-bg: rgba(39, 176, 101, 0.22);
+  --evt-2-bd: rgba(74, 209, 138, 0.75);
+  --evt-2-fg: #d3f5e2;
+  --evt-3-bg: rgba(232, 147, 12, 0.22);
+  --evt-3-bd: rgba(245, 178, 66, 0.75);
+  --evt-3-fg: #fbe9cd;
+  --evt-4-bg: rgba(236, 72, 153, 0.22);
+  --evt-4-bd: rgba(244, 114, 182, 0.75);
+  --evt-4-fg: #fbd9e8;
+  --evt-5-bg: rgba(20, 184, 166, 0.22);
+  --evt-5-bd: rgba(45, 212, 191, 0.75);
+  --evt-5-fg: #cdf4ef;
+}
+
+html.light {
+  --bg: #f4f7fb;
+  --surface: #ffffff;
+  --surface-hover: #edf3fa;
+  --border: #d8e3f0;
+  --text: #12283f;
+  --text-secondary: #5b7290;
+  --accent: #1b6bb8;
+  --accent-hover: #14568f;
+  --navy: #143c64;
+  --danger: #d93025;
+  --warning: #d98a06;
+  --success: #1f9d55;
+
+  /* Светлая тема: плотные пастельные плашки с тёмным текстом */
+  --evt-0-bg: #dbeafe;
+  --evt-0-bd: #8fbdf3;
+  --evt-0-fg: #10375e;
+  --evt-1-bg: #ede9fe;
+  --evt-1-bd: #b9a8f5;
+  --evt-1-fg: #3a2a6b;
+  --evt-2-bg: #d7f5e4;
+  --evt-2-bd: #86d3aa;
+  --evt-2-fg: #10492c;
+  --evt-3-bg: #fdf0d5;
+  --evt-3-bd: #efc375;
+  --evt-3-fg: #5a3c05;
+  --evt-4-bg: #fde2ef;
+  --evt-4-bd: #f2a3c4;
+  --evt-4-fg: #65132f;
+  --evt-5-bg: #d5f5f1;
+  --evt-5-bd: #7fd6c9;
+  --evt-5-fg: #0d4a43;
+}
+
+html {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  transition: background 0.3s, color 0.3s;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+/* Chromium (Electron) scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent);
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* ---- Компоненты ----
+   Внутри слоя components, чтобы утилиты Tailwind (w-auto, pl-10, w-full и т.д.)
+   могли переопределять базовые стили классов. */
+@layer components {
+  .card {
+    @apply rounded-xl border p-5 transition-colors;
+    background: var(--surface);
+    border-color: var(--border);
+  }
+
+  .card-hover:hover {
+    background: var(--surface-hover);
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white transition-colors;
+    background: var(--accent);
+  }
+  .btn-primary:hover {
+    background: var(--accent-hover);
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover {
+    background: var(--surface-hover);
+  }
+
+  .btn-danger {
+    @apply inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white transition-colors;
+    background: var(--danger);
+  }
+  .btn-danger:hover {
+    opacity: 0.85;
+  }
+
+  .input {
+    @apply w-full rounded-lg px-3 py-2 text-sm outline-none transition-colors;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .input:focus {
+    border-color: var(--accent);
+  }
+
+  .label {
+    @apply mb-1 block text-xs font-medium uppercase tracking-wider;
+    color: var(--text-secondary);
+  }
+
+  .badge {
+    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium;
+  }
+  .badge-active { background: color-mix(in srgb, var(--success) 18%, transparent); color: var(--success); }
+  .badge-inactive { background: color-mix(in srgb, var(--text-secondary) 18%, transparent); color: var(--text-secondary); }
+  .badge-repair { background: color-mix(in srgb, var(--warning) 18%, transparent); color: var(--warning); }
+  .badge-reserve { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+  .badge-written-off { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); opacity: 0.85; }
+  .badge-low { background: color-mix(in srgb, var(--danger) 18%, transparent); color: var(--danger); }
+}
+
+/* ---- Фирменный логотип-вордмарк ITBASENIIURO ----
+   Работает офлайн (без внешних шрифтов): акцентное разделение частей названия,
+   увеличенный трекинг и лёгкий градиент дают «брендовое» начертание. */
+.brand {
+  display: inline-flex;
+  align-items: baseline;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  font-family: 'Segoe UI', 'Trebuchet MS', system-ui, sans-serif;
+  white-space: nowrap;
+  user-select: none;
+}
+.brand__it {
+  color: #ffffff;
+}
+.brand__store {
+  background: linear-gradient(135deg, #5fb0f2 0%, #3d9be9 55%, #2f7fd0 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: var(--accent);
+}
+.brand__niiuro {
+  color: #e64a3b;
+  margin-left: 0.12em;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+html.light .brand__it { color: #12283f; }
+
+/* ---- Плашки событий календаря ----
+   Цвета берутся из переменных темы, поэтому текст читаем и в тёмной,
+   и в светлой теме. Шесть оттенков нужны, чтобы параллельные брони
+   одного часа различались. */
+.evt {
+  border: 1px solid var(--evt-0-bd);
+  border-radius: 0.5rem;
+  background: var(--evt-0-bg);
+  color: var(--evt-0-fg);
+}
+.evt-0 { border-color: var(--evt-0-bd); background: var(--evt-0-bg); color: var(--evt-0-fg); }
+.evt-1 { border-color: var(--evt-1-bd); background: var(--evt-1-bg); color: var(--evt-1-fg); }
+.evt-2 { border-color: var(--evt-2-bd); background: var(--evt-2-bg); color: var(--evt-2-fg); }
+.evt-3 { border-color: var(--evt-3-bd); background: var(--evt-3-bg); color: var(--evt-3-fg); }
+.evt-4 { border-color: var(--evt-4-bd); background: var(--evt-4-bg); color: var(--evt-4-fg); }
+.evt-5 { border-color: var(--evt-5-bd); background: var(--evt-5-bg); color: var(--evt-5-fg); }
+
+/* ---- Анимация появления ---- */
+.fade-in {
+  animation: fadeIn 0.2s ease-out;
+}
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---- Современные стрелки для числовых полей ----
+   Убираем нативный уродливый спиннер Chromium и рисуем свои
+   шевроны в стиле темы. */
+input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  appearance: none;
+  margin: 0;
+}
+
+/* Обёртка .num-step: инпут + вертикальные кнопки-шевроны */
+.num-step {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+}
+.num-step > input[type='number'] {
+  padding-right: 2.25rem;
+}
+.num-step__btns {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  bottom: 1px;
+  display: flex;
+  flex-direction: column;
+  width: 1.85rem;
+  overflow: hidden;
+  border-left: 1px solid var(--border);
+  border-top-right-radius: 0.5rem;
+  border-bottom-right-radius: 0.5rem;
+  background: var(--surface);
+}
+.num-step__btn {
+  display: flex;
+  flex: 1 1 0%;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  transition: background 0.15s, color 0.15s;
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+.num-step__btn:hover {
+  background: var(--surface-hover);
+  color: var(--accent);
+}
+.num-step__btn:active {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--accent);
+}
+.num-step__btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.num-step__btn + .num-step__btn {
+  border-top: 1px solid var(--border);
+}
+
+/* ---- Выделение карточек оборудования ----
+   Долгое нажатие (3 с) показывает кольцо прогресса: когда оно замкнётся,
+   карточка выделяется. Кружок-галочка появляется в режиме выделения. */
+.sel-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  border-radius: 9999px;
+  border: 1.5px solid var(--border);
+  color: transparent;
+  background: transparent;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.sel-mark--on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.lp-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  pointer-events: none;
+}
+.lp-ring {
+  transform: rotate(-90deg);
+}
+.lp-ring__track {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 4;
+}
+.lp-ring__bar {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 150.8;
+  stroke-dashoffset: 150.8;
+  animation: lpRing 3s linear forwards;
+}
+@keyframes lpRing {
+  to { stroke-dashoffset: 0; }
+}

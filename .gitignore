@@ -1,0 +1,27 @@
+# Зависимости
+node_modules/
+
+# Сборка
+dist/
+dist-electron/
+release/
+.vite/
+
+# Логи и кэш сборки
+*.log
+*.tsbuildinfo
+
+# Переменные окружения
+.env
+.env.*
+!.env.example
+
+# Базы данных и локальные данные
+*.udb
+*.accdb
+*.mdb
+accounts.json
+
+# ОС
+Thumbs.db
+.DS_Store

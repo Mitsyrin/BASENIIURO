@@ -1,0 +1,206 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Bell, Check, CheckCheck, Loader2 } from 'lucide-react';
+import { useStore } from '@/store/useStore';
+import { canAdminister, formatLongDate, type AppNotification } from '@/types';
+import { formatDateTime } from '@/lib/utils';
+
+/** Время брони для текста уведомления: «25 декабря 2026, 10:00–11:00». */
+function bookingWhen(n: AppNotification): string {
+  const d = new Date(`${n.date}T00:00:00`);
+  return `${formatLongDate(d)}, ${n.startTime}–${n.endTime}`;
+}
+
+/**
+ * Колокольчик уведомлений в шапке.
+ * Администраторы и создатель видят новые брони пользователей и подтверждают
+ * их (кнопка «Подтвердить бронь»); владелец брони получает уведомление,
+ * что администраторы осведомлены.
+ */
+export default function NotificationsBell() {
+  const currentUser = useStore((s) => s.currentUser);
+  const notifications = useStore((s) => s.notifications);
+  const loadNotifications = useStore((s) => s.loadNotifications);
+  const acknowledgeBookingNotification = useStore((s) => s.acknowledgeBookingNotification);
+  const markUserNotificationsRead = useStore((s) => s.markUserNotificationsRead);
+
+  const [open, setOpen] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+
+  const isAdmin = canAdminister(currentUser);
+
+  /** Уведомления, адресованные текущему пользователю. */
+  const visible = useMemo(() => {
+    if (!currentUser) return [];
+    if (isAdmin) return notifications.filter((n) => n.audience === 'admins');
+    return notifications.filter((n) => n.audience === 'user' && n.recipientId === currentUser.id);
+  }, [notifications, currentUser, isAdmin]);
+
+  /** Счётчик на колокольчике: неподтверждённые (админ) или непрочитанные (пользователь). */
+  const unreadCount = useMemo(() => {
+    if (isAdmin) return visible.filter((n) => !n.acknowledgedAt).length;
+    return visible.filter((n) => !n.readAt).length;
+  }, [visible, isAdmin]);
+
+  // Обновляем уведомления при входе, при возврате к окну и раз в 15 секунд —
+  // чтобы видеть брони, созданные в другом окне приложения.
+  useEffect(() => {
+    if (!currentUser) return;
+    void loadNotifications();
+    const timer = window.setInterval(() => void loadNotifications(), 15000);
+    const onFocus = () => void loadNotifications();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [currentUser, loadNotifications]);
+
+  // Закрытие панели по клику вне неё и по Escape.
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (boxRef.current && !boxRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    window.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    // Пользователю уведомления помечаем прочитанными при открытии панели.
+    if (next && !isAdmin) void markUserNotificationsRead();
+  };
+
+  const confirm = async (n: AppNotification) => {
+    setBusyId(n.id);
+    try {
+      await acknowledgeBookingNotification(n.id);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  if (!currentUser) return null;
+
+  return (
+    <div className="relative" ref={boxRef}>
+      <button
+        className="relative rounded-lg p-2 transition-colors hover:bg-white/10"
+        style={{ color: 'var(--text-secondary)' }}
+        onClick={toggle}
+        title="Уведомления о бронированиях"
+        aria-label="Уведомления о бронированиях"
+        aria-expanded={open}
+      >
+        <Bell size={18} />
+        {unreadCount > 0 && (
+          <span
+            className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[10px] font-bold text-white"
+            style={{ background: 'var(--danger)' }}
+          >
+            {unreadCount > 9 ? '9+' : unreadCount}
+          </span>
+        )}
+      </button>
+
+      {open && (
+        <div
+          className="absolute right-0 top-11 z-50 w-80 overflow-hidden rounded-xl shadow-2xl sm:w-96"
+          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
+        >
+          <div
+            className="flex items-center justify-between border-b px-4 py-2.5"
+            style={{ borderColor: 'var(--border)' }}
+          >
+            <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
+              {isAdmin ? 'Уведомления о бронях' : 'Мои уведомления'}
+            </p>
+            {isAdmin && unreadCount > 0 && (
+              <span className="text-[11px] opacity-60">Ждут подтверждения: {unreadCount}</span>
+            )}
+          </div>
+
+          <div className="max-h-[60vh] overflow-y-auto">
+            {visible.length === 0 ? (
+              <p className="px-4 py-6 text-center text-xs opacity-60">
+                {isAdmin ? 'Новых броней пока нет.' : 'Уведомлений пока нет.'}
+              </p>
+            ) : (
+              <ul>
+                {visible.map((n) => (
+                  <li
+                    key={n.id}
+                    className="border-b px-4 py-3 last:border-b-0"
+                    style={{ borderColor: 'var(--border)' }}
+                  >
+                    {n.kind === 'booking-created' ? (
+                      <>
+                        <p className="text-xs leading-relaxed">
+                          <span className="font-semibold">{n.actorName}</span>
+                          {' забронировал(а) '}
+                          <span className="font-semibold">{n.roomName}</span>
+                          <span className="mt-0.5 block opacity-70">{bookingWhen(n)}</span>
+                        </p>
+                        {n.acknowledgedAt ? (
+                          <p
+                            className="mt-2 flex items-center gap-1.5 text-[11px]"
+                            style={{ color: 'var(--success)' }}
+                          >
+                            <CheckCheck size={13} />
+                            Подтверждено: {n.acknowledgedByName || 'администратор'}
+                            {' · '}
+                            {formatDateTime(n.acknowledgedAt)}
+                          </p>
+                        ) : (
+                          <div className="mt-2 flex items-center justify-between gap-2">
+                            <span className="text-[11px]" style={{ color: 'var(--warning)' }}>
+                              Ждёт подтверждения
+                            </span>
+                            <button
+                              className="btn-primary px-2.5 py-1 text-[11px]"
+                              onClick={() => void confirm(n)}
+                              disabled={busyId === n.id}
+                            >
+                              {busyId === n.id ? (
+                                <Loader2 size={13} className="animate-spin" />
+                              ) : (
+                                <Check size={13} />
+                              )}
+                              Подтвердить бронь
+                            </button>
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-xs leading-relaxed">
+                          <span className="font-semibold" style={{ color: 'var(--success)' }}>
+                            Администраторы осведомлены
+                          </span>
+                          <span className="mt-0.5 block opacity-80">
+                            Бронь «{n.roomName}» на {bookingWhen(n)} подтверждена
+                            {n.acknowledgedByName ? ` (${n.acknowledgedByName})` : ''}.
+                          </span>
+                        </p>
+                        <p className="mt-1 text-[11px] opacity-50">
+                          {formatDateTime(n.createdAt)}
+                        </p>
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
