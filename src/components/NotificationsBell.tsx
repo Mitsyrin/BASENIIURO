@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, Check, CheckCheck, Loader2, X } from 'lucide-react';
+import { Bell, Check, CheckCheck, Loader2, Trash2, X } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { canAdminister, formatLongDate, type AppNotification } from '@/types';
 import { formatDateTime } from '@/lib/utils';
@@ -23,6 +23,8 @@ export default function NotificationsBell() {
   const acknowledgeBookingNotification = useStore((s) => s.acknowledgeBookingNotification);
   const rejectBookingNotification = useStore((s) => s.rejectBookingNotification);
   const markUserNotificationsRead = useStore((s) => s.markUserNotificationsRead);
+  const deleteNotification = useStore((s) => s.deleteNotification);
+  const clearProcessedNotifications = useStore((s) => s.clearProcessedNotifications);
 
   const [open, setOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -42,6 +44,29 @@ export default function NotificationsBell() {
     if (isAdmin) return visible.filter((n) => !n.acknowledgedAt).length;
     return visible.filter((n) => !n.readAt).length;
   }, [visible, isAdmin]);
+
+  /** Можно ли убрать уведомление из колокольчика: обработанные (админ) или просмотренные (пользователь). */
+  const canDismiss = (n: AppNotification) =>
+    isAdmin ? Boolean(n.acknowledgedAt || n.decision) : Boolean(n.readAt);
+
+  /** Сколько уведомлений можно очистить кнопкой «Очистить». */
+  const processedCount = useMemo(
+    () => visible.filter((n) => (isAdmin ? Boolean(n.acknowledgedAt || n.decision) : Boolean(n.readAt))).length,
+    [visible, isAdmin]
+  );
+
+  const removeOne = async (n: AppNotification) => {
+    setBusyId(n.id);
+    try {
+      await deleteNotification(n.id);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const clearProcessed = async () => {
+    await clearProcessedNotifications();
+  };
 
   // Обновляем уведомления при входе, при возврате к окну и раз в 15 секунд —
   // чтобы видеть брони, созданные в другом окне приложения.
@@ -126,15 +151,31 @@ export default function NotificationsBell() {
           style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
         >
           <div
-            className="flex items-center justify-between border-b px-4 py-2.5"
+            className="flex items-center justify-between gap-2 border-b px-4 py-2.5"
             style={{ borderColor: 'var(--border)' }}
           >
             <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
               {isAdmin ? 'Уведомления о бронях' : 'Мои уведомления'}
             </p>
-            {isAdmin && unreadCount > 0 && (
-              <span className="text-[11px] opacity-60">Ждут подтверждения: {unreadCount}</span>
-            )}
+            <div className="flex items-center gap-2">
+              {isAdmin && unreadCount > 0 && (
+                <span className="text-[11px] opacity-60">Ждут: {unreadCount}</span>
+              )}
+              {processedCount > 0 && (
+                <button
+                  type="button"
+                  className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] transition-colors hover:bg-white/10"
+                  style={{ color: 'var(--text-secondary)' }}
+                  onClick={() => void clearProcessed()}
+                  title={isAdmin
+                    ? 'Убрать подтверждённые и отклонённые уведомления'
+                    : 'Убрать просмотренные уведомления'}
+                >
+                  <Trash2 size={12} />
+                  Очистить
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="max-h-[60vh] overflow-y-auto">
@@ -147,9 +188,26 @@ export default function NotificationsBell() {
                 {visible.map((n) => (
                   <li
                     key={n.id}
-                    className="border-b px-4 py-3 last:border-b-0"
+                    className="relative border-b px-4 py-3 pr-8 last:border-b-0"
                     style={{ borderColor: 'var(--border)' }}
                   >
+                    {canDismiss(n) && (
+                      <button
+                        type="button"
+                        className="absolute right-2 top-2 rounded p-1 opacity-40 transition-opacity hover:bg-white/10 hover:opacity-100"
+                        style={{ color: 'var(--text-secondary)' }}
+                        onClick={() => void removeOne(n)}
+                        disabled={busyId === n.id}
+                        title="Убрать уведомление"
+                        aria-label="Убрать уведомление"
+                      >
+                        {busyId === n.id ? (
+                          <Loader2 size={12} className="animate-spin" />
+                        ) : (
+                          <X size={12} />
+                        )}
+                      </button>
+                    )}
                     {n.kind === 'booking-created' ? (
                       <>
                         <p className="text-xs leading-relaxed">

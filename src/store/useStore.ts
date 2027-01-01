@@ -113,6 +113,13 @@ interface ViewerState {
   rejectBookingNotification: (notificationId: string) => Promise<AuthResult>;
   /** Отметить уведомления пользователя прочитанными. */
   markUserNotificationsRead: () => Promise<void>;
+  /** Удалить одно уведомление (очистить из колокольчика). */
+  deleteNotification: (notificationId: string) => Promise<void>;
+  /**
+   * Очистить обработанные/просмотренные уведомления текущего пользователя:
+   * для администрации — подтверждённые и отклонённые, для пользователя — прочитанные.
+   */
+  clearProcessedNotifications: () => Promise<void>;
 
   // ---- Заявки в поддержку ----
   /** Все заявки (админка) или заявки пользователя — в зависимости от роли. */
@@ -541,6 +548,39 @@ export const useStore = create<ViewerState>((set, get) => ({
     set((state) => ({
       notifications: state.notifications.map((n) => (ids.has(n.id) ? { ...n, readAt: now } : n)),
     }));
+  },
+
+  deleteNotification: async (notificationId) => {
+    try {
+      await notificationsDb.deleteNotifications([notificationId]);
+    } catch {
+      // Даже если база недоступна — убираем уведомление из интерфейса
+    }
+    set((state) => ({ notifications: state.notifications.filter((n) => n.id !== notificationId) }));
+  },
+
+  clearProcessedNotifications: async () => {
+    const me = get().currentUser;
+    if (!me) return;
+    const isAdmin = canAdminister(me);
+    const ids = get()
+      .notifications.filter((n) => {
+        if (isAdmin) {
+          // У администрации обработанные: подтверждённые или отклонённые.
+          return n.audience === 'admins' && Boolean(n.acknowledgedAt || n.decision);
+        }
+        // У пользователя просмотренные: прочитанные.
+        return n.audience === 'user' && n.recipientId === me.id && Boolean(n.readAt);
+      })
+      .map((n) => n.id);
+    if (ids.length === 0) return;
+    try {
+      await notificationsDb.deleteNotifications(ids);
+    } catch {
+      // Не критично — чистим интерфейс
+    }
+    const idSet = new Set(ids);
+    set((state) => ({ notifications: state.notifications.filter((n) => !idSet.has(n.id)) }));
   },
 
   editRequests: [],
