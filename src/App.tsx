@@ -71,7 +71,9 @@ function App() {
 
   useEffect(() => {
     const api = window.electronAPI;
-    if (!api?.onUpdaterEvent || !api.isPackaged) return;
+    // В режиме разработки (без установленного приложения) главный процесс сам
+    // не запускает проверку и не присылает события — подписка безопасна.
+    if (!api?.onUpdaterEvent) return;
     let cancelled = false;
     api.updaterGetVersion?.().then((r) => { if (!cancelled) setAppVersion(r?.version ?? ''); });
     // Если проверка уже прошла до загрузки окна — подхватываем состояние.

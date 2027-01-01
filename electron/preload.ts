@@ -44,5 +44,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
     return () => { ipcRenderer.removeListener('updater:event', listener); };
   },
   platform: process.platform,
-  isPackaged: process.execPath.includes('app.asar'),
+  // Установленное приложение: resources лежит рядом с exe (без node_modules).
+  // Раньше проверяли только execPath.includes('app.asar') — у установленного
+  // приложения exe не в app.asar, и флаг ошибочно был false.
+  isPackaged: process.resourcesPath
+    ? !process.resourcesPath.includes('node_modules')
+    : process.execPath.includes('app.asar'),
 });

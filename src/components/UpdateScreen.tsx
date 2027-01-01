@@ -4,7 +4,7 @@ import { APP_NAME } from '@/types';
 
 /** Состояние автообновления, приходящее из главного процесса. */
 export interface UpdateEvent {
-  phase: 'idle' | 'checking' | 'available' | 'downloading' | 'downloaded' | 'error';
+  phase: 'idle' | 'checking' | 'available' | 'downloading' | 'downloaded' | 'not-available' | 'error';
   version?: string;
   percent?: number;
   message?: string;

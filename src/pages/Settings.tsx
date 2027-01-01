@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  Database, Plug, CheckCircle, Loader2, FileCode, Info, RefreshCw, Eye, Mail, Send, Save, Trash2, Unplug, ExternalLink,
+  Database, Plug, CheckCircle, Loader2, FileCode, Info, RefreshCw, Eye, Mail, Send, Save, Trash2, Unplug, ExternalLink, AlertTriangle,
 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { confirmBox, alertBox } from '@/components/ConfirmDialog';
@@ -46,6 +46,48 @@ export default function Settings() {
     api.updaterGetVersion().then((r) => { if (!cancelled && r?.version) setAppVersion(r.version); });
     return () => { cancelled = true; };
   }, []);
+
+  // ---- Проверка обновлений из настроек ----
+  const [updatePhase, setUpdatePhase] = useState<
+    'idle' | 'checking' | 'available' | 'downloading' | 'downloaded' | 'not-available' | 'error'
+  >('idle');
+  const [updateVersion, setUpdateVersion] = useState('');
+  const [updatePercent, setUpdatePercent] = useState(0);
+  const [updateError, setUpdateError] = useState('');
+
+  useEffect(() => {
+    const api = window.electronAPI;
+    if (!api?.onUpdaterEvent) return;
+    const off = api.onUpdaterEvent((ev) => {
+      setUpdatePhase(ev.phase);
+      if (ev.version) setUpdateVersion(ev.version);
+      if (typeof ev.percent === 'number') setUpdatePercent(ev.percent);
+      if (ev.phase === 'error') setUpdateError(ev.message || 'Не удалось проверить обновления');
+    });
+    return () => { off?.(); };
+  }, []);
+
+  const checkUpdates = async () => {
+    const api = window.electronAPI;
+    setUpdateError('');
+    if (!api?.updaterCheck) {
+      setUpdatePhase('error');
+      setUpdateError('Проверка обновлений доступна только в установленном приложении');
+      return;
+    }
+    setUpdatePhase('checking');
+    try {
+      const res = await api.updaterCheck();
+      if (!res?.ok) {
+        setUpdatePhase('error');
+        setUpdateError(res?.error || 'Не удалось проверить обновления');
+      }
+    } catch {
+      setUpdatePhase('error');
+      setUpdateError('Не удалось проверить обновления');
+    }
+  };
+  const updateBusy = updatePhase === 'checking' || updatePhase === 'downloading';
 
   // ---- Почта (SMTP) для временных паролей ----
   const [smtp, setSmtp] = useState<SmtpSettings>(() => getSmtpSettings());
@@ -522,6 +564,59 @@ export default function Settings() {
         <p className="mt-1 text-[11px] opacity-50">
           Исходный код и установщик: {APP_REPO_URL.replace(/^https?:\/\//, '')}
         </p>
+      </section>
+
+      {/* ===== Обновления ===== */}
+      <section className="card">
+        <div className="mb-2 flex items-center gap-2">
+          <RefreshCw size={18} style={{ color: 'var(--accent)' }} />
+          <h2 className="text-lg font-semibold">Обновления</h2>
+        </div>
+        <p className="text-sm opacity-70">
+          Текущая версия: <span className="font-medium">{appVersion || '—'}</span>
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <button className="btn-primary" onClick={() => { void checkUpdates(); }} disabled={updateBusy}>
+            {updatePhase === 'checking' ? (
+              <Loader2 size={16} className="animate-spin" />
+            ) : (
+              <RefreshCw size={16} />
+            )}
+            {updatePhase === 'checking' ? 'Проверяем…' : 'Проверить обновления'}
+          </button>
+          {updatePhase === 'not-available' && (
+            <span className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--success)' }}>
+              <CheckCircle size={14} />
+              Установлена последняя версия.
+            </span>
+          )}
+          {updatePhase === 'available' && (
+            <span className="text-xs" style={{ color: 'var(--accent)' }}>
+              Доступна версия {updateVersion || '…'} — открывается экран обновления.
+            </span>
+          )}
+          {updatePhase === 'downloading' && (
+            <span className="text-xs" style={{ color: 'var(--accent)' }}>
+              Загружается версия {updateVersion || '…'}: {updatePercent}%
+            </span>
+          )}
+          {updatePhase === 'downloaded' && (
+            <span className="text-xs" style={{ color: 'var(--success)' }}>
+              Версия {updateVersion || ''} загружена — перезапустите приложение для установки.
+            </span>
+          )}
+          {updatePhase === 'error' && (
+            <span className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--danger)' }}>
+              <AlertTriangle size={14} />
+              {updateError || 'Не удалось проверить обновления'}
+            </span>
+          )}
+        </div>
+        {updatePhase === 'error' && (
+          <p className="mt-2 text-[11px] opacity-50">
+            Проверьте подключение к интернету и попробуйте ещё раз.
+          </p>
+        )}
       </section>
 
       {/* ===== Удаление приложения ===== */}

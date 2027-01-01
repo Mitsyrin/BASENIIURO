@@ -87,7 +87,7 @@ app.on('activate', () => {
 // новая версия — окно показывает блокирующий экран обновления, установщик
 // скачивается и запускается, приложение перезапускается.
 
-type UpdatePhase = 'idle' | 'checking' | 'available' | 'downloading' | 'downloaded' | 'error';
+type UpdatePhase = 'idle' | 'checking' | 'available' | 'downloading' | 'downloaded' | 'not-available' | 'error';
 
 interface UpdatePayload {
   phase: UpdatePhase;
@@ -118,7 +118,7 @@ function setupUpdater() {
     pendingVersion = info.version;
     sendUpdate({ phase: 'available', version: info.version });
   });
-  autoUpdater.on('update-not-available', () => sendUpdate({ phase: 'idle' }));
+  autoUpdater.on('update-not-available', () => sendUpdate({ phase: 'not-available' }));
   autoUpdater.on('download-progress', (p) => {
     sendUpdate({ phase: 'downloading', version: pendingVersion, percent: Math.round(p.percent) });
   });

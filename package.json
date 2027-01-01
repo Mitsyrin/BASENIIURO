@@ -1,6 +1,6 @@
 {
   "name": "itbase-niiuro",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "ITBASENIIURO — учёт техники, письменные отчёты и бронирование помещений",
   "main": "dist-electron/main.js",
   "scripts": {
