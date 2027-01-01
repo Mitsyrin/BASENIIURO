@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, Check, CheckCheck, Loader2 } from 'lucide-react';
+import { Bell, Check, CheckCheck, Loader2, X } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { canAdminister, formatLongDate, type AppNotification } from '@/types';
 import { formatDateTime } from '@/lib/utils';
@@ -21,6 +21,7 @@ export default function NotificationsBell() {
   const notifications = useStore((s) => s.notifications);
   const loadNotifications = useStore((s) => s.loadNotifications);
   const acknowledgeBookingNotification = useStore((s) => s.acknowledgeBookingNotification);
+  const rejectBookingNotification = useStore((s) => s.rejectBookingNotification);
   const markUserNotificationsRead = useStore((s) => s.markUserNotificationsRead);
 
   const [open, setOpen] = useState(false);
@@ -87,6 +88,15 @@ export default function NotificationsBell() {
     }
   };
 
+  const reject = async (n: AppNotification) => {
+    setBusyId(n.id);
+    try {
+      await rejectBookingNotification(n.id);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   if (!currentUser) return null;
 
   return (
@@ -148,7 +158,17 @@ export default function NotificationsBell() {
                           <span className="font-semibold">{n.roomName}</span>
                           <span className="mt-0.5 block opacity-70">{bookingWhen(n)}</span>
                         </p>
-                        {n.acknowledgedAt ? (
+                        {n.decision === 'rejected' ? (
+                          <p
+                            className="mt-2 flex items-center gap-1.5 text-[11px]"
+                            style={{ color: 'var(--danger)' }}
+                          >
+                            <X size={13} />
+                            Отклонено: {n.acknowledgedByName || 'администратор'}
+                            {' · '}
+                            {formatDateTime(n.acknowledgedAt || n.createdAt)}
+                          </p>
+                        ) : n.acknowledgedAt ? (
                           <p
                             className="mt-2 flex items-center gap-1.5 text-[11px]"
                             style={{ color: 'var(--success)' }}
@@ -159,33 +179,86 @@ export default function NotificationsBell() {
                             {formatDateTime(n.acknowledgedAt)}
                           </p>
                         ) : (
-                          <div className="mt-2 flex items-center justify-between gap-2">
+                          <div className="mt-2 flex flex-col gap-2">
                             <span className="text-[11px]" style={{ color: 'var(--warning)' }}>
                               Ждёт подтверждения
                             </span>
-                            <button
-                              className="btn-primary px-2.5 py-1 text-[11px]"
-                              onClick={() => void confirm(n)}
-                              disabled={busyId === n.id}
-                            >
-                              {busyId === n.id ? (
-                                <Loader2 size={13} className="animate-spin" />
-                              ) : (
-                                <Check size={13} />
-                              )}
-                              Подтвердить бронь
-                            </button>
+                            <div className="flex items-center gap-2">
+                              <button
+                                className="btn-primary flex-1 justify-center px-2.5 py-1 text-[11px]"
+                                onClick={() => void confirm(n)}
+                                disabled={busyId === n.id}
+                              >
+                                {busyId === n.id ? (
+                                  <Loader2 size={13} className="animate-spin" />
+                                ) : (
+                                  <Check size={13} />
+                                )}
+                                Подтвердить бронь
+                              </button>
+                              <button
+                                className="btn-danger flex-1 justify-center px-2.5 py-1 text-[11px]"
+                                onClick={() => void reject(n)}
+                                disabled={busyId === n.id}
+                                title="Бронь будет удалена, пользователь получит уведомление"
+                              >
+                                <X size={13} />
+                                Отменить бронь
+                              </button>
+                            </div>
                           </div>
                         )}
+                      </>
+                    ) : n.kind === 'booking-rejected' ? (
+                      <>
+                        <p className="text-xs leading-relaxed">
+                          <span className="font-semibold" style={{ color: 'var(--danger)' }}>
+                            Бронь не подтверждена
+                          </span>
+                          <span className="mt-0.5 block opacity-80">
+                            Администрация не подтверждает бронь «{n.roomName}» на {bookingWhen(n)}
+                            {n.acknowledgedByName ? ` (${n.acknowledgedByName})` : ''}.
+                            Бронь удалена, помещение свободно.
+                          </span>
+                        </p>
+                        <p className="mt-1 text-[11px] opacity-50">
+                          {formatDateTime(n.createdAt)}
+                        </p>
+                      </>
+                    ) : n.kind === 'booking-acknowledged' ? (
+                      <>
+                        <p className="text-xs leading-relaxed">
+                          <span className="font-semibold" style={{ color: 'var(--success)' }}>
+                            Бронь подтверждена
+                          </span>
+                          <span className="mt-0.5 block opacity-80">
+                            Бронь «{n.roomName}» на {bookingWhen(n)} подтверждена администратором
+                            {n.acknowledgedByName ? ` (${n.acknowledgedByName})` : ''}.
+                          </span>
+                        </p>
+                        <p className="mt-1 text-[11px] opacity-50">
+                          {formatDateTime(n.createdAt)}
+                        </p>
+                      </>
+                    ) : n.kind === 'edit-request-created' ? (
+                      <>
+                        <p className="text-xs leading-relaxed">
+                          <span className="font-semibold">{n.actorName}</span>
+                          {' подал(а) заявку в поддержку'}
+                          {n.requestNumber ? ` № ${n.requestNumber}` : ''}
+                        </p>
+                        <p className="mt-1 text-[11px] opacity-50">
+                          {formatDateTime(n.createdAt)}
+                        </p>
                       </>
                     ) : (
                       <>
                         <p className="text-xs leading-relaxed">
                           <span className="font-semibold" style={{ color: 'var(--success)' }}>
-                            Администраторы осведомлены
+                            Заявка обработана
                           </span>
                           <span className="mt-0.5 block opacity-80">
-                            Бронь «{n.roomName}» на {bookingWhen(n)} подтверждена
+                            Заявка{n.requestNumber ? ` № ${n.requestNumber}` : ''} рассмотрена администрацией
                             {n.acknowledgedByName ? ` (${n.acknowledgedByName})` : ''}.
                           </span>
                         </p>

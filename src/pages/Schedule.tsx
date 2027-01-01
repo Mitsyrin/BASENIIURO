@@ -849,23 +849,46 @@ function TimeGrid({
                 const room = rooms.find((r) => r.id === booking.roomId);
                 const evtClass = evtClassForRoom(room);
 
-                // Сколько строк текста влезает. Строка ≈ 16px при
-                // text-[13px] leading-tight, плюс 12px на паддинги.
-                const maxLines =
-                  height < 30 ? 1 : height < 46 ? 2 : height < 62 ? 3
-                    : height < 78 ? 4 : height < 94 ? 5 : 6;
+                // Карточка показывает главное: помещение, время и тип брони.
+                // Сколько строк влезает — считаем по фактической высоте карточки
+                // (она равна длительности брони), чтобы текст не вылезал за границы.
+                // Высота строки: 16px у основной (13px) и 14px у мелкой (11px).
+                // Внутренние отступы (py-1 = 8px) и рамка (2px) вычитаются из высоты.
+                const availableHeight = Math.max(0, height - 10);
 
-                // Порядок — по важности: сверху остаётся то, что видно всегда.
-                // Цель брони больше не спрашиваем: у новых записей поле пустое
-                // и просто выпадает из списка, у старых остаётся.
-                const lines = [
-                  booking.organizer,
-                  `${booking.startTime}–${booking.endTime}`,
-                  room ? `📍 ${room.name}` : '',
-                  booking.purpose,
-                  `${booking.participants} чел. · ${TYPE_LABELS[booking.type]}`,
-                  booking.status === 'confirmed' ? '' : STATUS_LABELS[booking.status],
-                ].filter(Boolean);
+                type CardLine = { text: string; small?: boolean };
+                const lines: CardLine[] = (height < 44
+                  ? [
+                      {
+                        text: `${room ? `📍 ${room.name}` : booking.organizer} · ${booking.startTime}–${booking.endTime}`,
+                      },
+                    ]
+                  : [
+                      { text: room ? `📍 ${room.name}` : booking.organizer },
+                      { text: `${booking.startTime}–${booking.endTime}` },
+                      {
+                        text: [TYPE_LABELS[booking.type], booking.participants ? `${booking.participants} чел.` : '']
+                          .filter(Boolean)
+                          .join(' · '),
+                        small: true,
+                      },
+                      { text: booking.organizer, small: true },
+                      { text: booking.purpose, small: true },
+                      { text: booking.status === 'confirmed' ? '' : STATUS_LABELS[booking.status], small: true },
+                    ]
+                ).filter((line) => line.text);
+
+                // Оставляем только те строки, которые целиком помещаются в карточку.
+                const visibleLines: CardLine[] = [];
+                let usedHeight = 0;
+                for (const line of lines) {
+                  const lineHeight = line.small ? 14 : 16;
+                  if (usedHeight + lineHeight > availableHeight) break;
+                  visibleLines.push(line);
+                  usedHeight += lineHeight;
+                }
+                // В самой низкой карточке показываем хотя бы одну строку.
+                if (visibleLines.length === 0 && lines.length > 0) visibleLines.push(lines[0]);
 
                 return (
                   <div
@@ -892,12 +915,16 @@ function TimeGrid({
                       booking.notes ? `Примечания: ${booking.notes}` : '',
                     ].filter(Boolean).join('\n')}
                   >
-                    {lines.slice(0, maxLines).map((line, i) => (
+                    {visibleLines.map((line, i) => (
                       <div
                         key={i}
-                        className={i === 0 ? 'truncate font-semibold' : 'truncate opacity-90'}
+                        className={
+                          line.small
+                            ? 'truncate text-[11px] leading-[14px] opacity-80'
+                            : `truncate leading-4 ${i === 0 ? 'font-semibold' : 'font-medium'}`
+                        }
                       >
-                        {line}
+                        {line.text}
                       </div>
                     ))}
                   </div>

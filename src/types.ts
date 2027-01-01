@@ -508,14 +508,19 @@ export interface Booking {
  * Тип уведомления:
  * - booking-created — пользователь забронировал помещение (для администраторов и создателя);
  * - booking-acknowledged — администратор подтвердил бронь (для владельца брони);
+ * - booking-rejected — администрация отклонила бронь и она удалена (для владельца брони);
  * - edit-request-created — пользователь подал заявку в поддержку (для администрации);
  * - edit-request-processed — администрация обработала заявку (для её автора).
  */
 export type NotificationKind =
   | 'booking-created'
   | 'booking-acknowledged'
+  | 'booking-rejected'
   | 'edit-request-created'
   | 'edit-request-processed';
+
+/** Решение администрации по брони: подтверждена или отклонена. */
+export type BookingDecision = 'confirmed' | 'rejected';
 
 /**
  * Уведомление о бронировании или заявке в поддержку.
@@ -550,6 +555,12 @@ export interface AppNotification {
   acknowledgedById?: string;
   acknowledgedByName?: string;
   acknowledgedAt?: string;
+  /**
+   * Решение администрации по брони: подтверждена или отклонена.
+   * Для audience='admins' — что администратор сделал с уведомлением;
+   * для audience='user' — результат рассмотрения брони.
+   */
+  decision?: BookingDecision;
   /** Когда владелец брони прочитал уведомление (для audience='user'). */
   readAt?: string;
 }

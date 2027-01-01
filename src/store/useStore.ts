@@ -105,6 +105,12 @@ interface ViewerState {
    * что администраторы осведомлены.
    */
   acknowledgeBookingNotification: (notificationId: string) => Promise<AuthResult>;
+  /**
+   * Администратор/создатель отклоняет бронь: бронь автоматически удаляется,
+   * уведомление помечается отклонённым, а владельцу уходит уведомление,
+   * что администрация не подтверждает бронь.
+   */
+  rejectBookingNotification: (notificationId: string) => Promise<AuthResult>;
   /** Отметить уведомления пользователя прочитанными. */
   markUserNotificationsRead: () => Promise<void>;
 
@@ -379,12 +385,14 @@ export const useStore = create<ViewerState>((set, get) => ({
     }
     const n = get().notifications.find((x) => x.id === notificationId);
     if (!n) return { ok: false, error: 'Уведомление не найдено' };
-    if (n.acknowledgedAt) return { ok: true };
+    if (n.decision === 'rejected') return { ok: false, error: 'Бронь уже отклонена' };
+    if (n.acknowledgedAt || n.decision === 'confirmed') return { ok: true };
 
     const now = new Date().toISOString();
     const ackName = me.fullName || me.login;
     const updated: AppNotification = {
       ...n,
+      decision: 'confirmed',
       acknowledgedById: me.id,
       acknowledgedByName: ackName,
       acknowledgedAt: now,
@@ -426,6 +434,7 @@ export const useStore = create<ViewerState>((set, get) => ({
         actorName: n.actorName,
         audience: 'user',
         recipientId: n.actorId,
+        decision: 'confirmed',
         acknowledgedById: me.id,
         acknowledgedByName: ackName,
         acknowledgedAt: now,
@@ -434,6 +443,80 @@ export const useStore = create<ViewerState>((set, get) => ({
         await notificationsDb.saveNotification(userNotif);
       } catch {
         // Бронь уже подтверждена — потеря уведомления не критична
+      }
+      set((state) => ({ notifications: [userNotif, ...state.notifications] }));
+    }
+    return { ok: true };
+  },
+
+  rejectBookingNotification: async (notificationId) => {
+    const me = get().currentUser;
+    if (!me || !canAdminister(me)) {
+      return { ok: false, error: 'Отклонять брони может только администратор или создатель' };
+    }
+    const n = get().notifications.find((x) => x.id === notificationId);
+    if (!n) return { ok: false, error: 'Уведомление не найдено' };
+    if (n.decision === 'rejected') return { ok: true };
+    if (n.acknowledgedAt || n.decision === 'confirmed') {
+      return { ok: false, error: 'Бронь уже подтверждена — отклонить её нельзя' };
+    }
+
+    const now = new Date().toISOString();
+    const ackName = me.fullName || me.login;
+    const updated: AppNotification = {
+      ...n,
+      decision: 'rejected',
+      acknowledgedById: me.id,
+      acknowledgedByName: ackName,
+      acknowledgedAt: now,
+    };
+    try {
+      await notificationsDb.saveNotification(updated);
+    } catch {
+      return { ok: false, error: 'Не удалось сохранить отклонение брони' };
+    }
+    set((state) => ({ notifications: state.notifications.map((x) => (x.id === updated.id ? updated : x)) }));
+
+    // Бронь автоматически удаляется — место снова свободно.
+    const bookingId = n.bookingId;
+    if (bookingId) {
+      void scheduleDb.deleteBooking(bookingId);
+      set((state) => ({ bookings: state.bookings.filter((b) => b.id !== bookingId) }));
+      // Прочие уведомления администрации по этой брони больше не актуальны.
+      const staleIds = get()
+        .notifications.filter((x) => x.bookingId === bookingId && x.id !== updated.id && x.audience === 'admins')
+        .map((x) => x.id);
+      if (staleIds.length) {
+        void notificationsDb.deleteNotifications(staleIds).catch(() => undefined);
+        set((state) => ({ notifications: state.notifications.filter((x) => !staleIds.includes(x.id)) }));
+      }
+    }
+
+    // Владелец брони получает уведомление: администрация не подтверждает бронь.
+    if (n.actorId) {
+      const userNotif: AppNotification = {
+        id: `notif-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+        kind: 'booking-rejected',
+        createdAt: now,
+        bookingId: n.bookingId,
+        roomId: n.roomId,
+        roomName: n.roomName,
+        date: n.date,
+        startTime: n.startTime,
+        endTime: n.endTime,
+        actorId: n.actorId,
+        actorName: n.actorName,
+        audience: 'user',
+        recipientId: n.actorId,
+        decision: 'rejected',
+        acknowledgedById: me.id,
+        acknowledgedByName: ackName,
+        acknowledgedAt: now,
+      };
+      try {
+        await notificationsDb.saveNotification(userNotif);
+      } catch {
+        // Бронь уже удалена — потеря уведомления не критична
       }
       set((state) => ({ notifications: [userNotif, ...state.notifications] }));
     }

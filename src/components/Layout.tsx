@@ -2,6 +2,7 @@ import { LogOut } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import Sidebar from './Sidebar';
 import LastSyncBadge from './LastSyncBadge';
+import NotificationsBell from './NotificationsBell';
 import { ConfirmDialogHost } from './ConfirmDialog';
 import EquipmentList from '@/pages/EquipmentList';
 import WrittenReport from '@/pages/WrittenReport';
@@ -107,6 +108,8 @@ export default function Layout() {
                 </span>
               </div>
             )}
+
+            <NotificationsBell />
 
             <button
               className="rounded-lg p-2 transition-colors hover:bg-opacity-10"

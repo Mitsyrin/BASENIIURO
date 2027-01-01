@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Bell, Check, CheckCheck, ShieldCheck, UserCheck, KeyRound, Calendar } from 'lucide-react';
+import { Bell, Check, CheckCheck, ShieldCheck, UserCheck, KeyRound, Calendar, X } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { canAdminister, formatLongDate, type AppNotification, type AppUser } from '@/types';
 
@@ -19,7 +19,7 @@ function bookingWhen(n: AppNotification): string {
 export default function Notifications() {
   const {
     currentUser, users, notifications,
-    approveUser, issueTempPassword, acknowledgeBookingNotification,
+    approveUser, issueTempPassword, acknowledgeBookingNotification, rejectBookingNotification,
   } = useStore();
 
   const isAdmin = canAdminister(currentUser);
@@ -106,7 +106,12 @@ export default function Notifications() {
           </h2>
           <ul className="space-y-2">
             {pendingBookings.map((n) => (
-              <PendingBookingCard key={n.id} notification={n} onAcknowledge={() => acknowledgeBookingNotification(n.id)} />
+              <PendingBookingCard
+                key={n.id}
+                notification={n}
+                onAcknowledge={() => acknowledgeBookingNotification(n.id)}
+                onReject={() => rejectBookingNotification(n.id)}
+              />
             ))}
           </ul>
         </section>
@@ -154,10 +159,18 @@ function ResetRequestCard({ user, onIssue }: { user: AppUser; onIssue: () => voi
   );
 }
 
-function PendingBookingCard({ notification: n, onAcknowledge }: { notification: AppNotification; onAcknowledge: () => void }) {
+function PendingBookingCard({
+  notification: n,
+  onAcknowledge,
+  onReject,
+}: {
+  notification: AppNotification;
+  onAcknowledge: () => void;
+  onReject: () => void;
+}) {
   return (
-    <li className="flex items-start justify-between gap-3 rounded-lg border px-3 py-2" style={{ borderColor: 'var(--border)' }}>
-      <div className="min-w-0">
+    <li className="flex flex-wrap items-start justify-between gap-3 rounded-lg border px-3 py-2" style={{ borderColor: 'var(--border)' }}>
+      <div className="min-w-0 flex-1">
         <p className="text-sm">
           <span className="font-semibold">{n.actorName}</span>
           {' забронировал(а) '}
@@ -165,10 +178,16 @@ function PendingBookingCard({ notification: n, onAcknowledge }: { notification: 
         </p>
         <p className="text-xs opacity-60">{bookingWhen(n)}</p>
       </div>
-      <button className="btn-primary shrink-0 px-3 py-1.5 text-xs" onClick={onAcknowledge}>
-        <Check size={14} />
-        Подтвердить
-      </button>
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <button className="btn-primary px-3 py-1.5 text-xs" onClick={onAcknowledge}>
+          <Check size={14} />
+          Подтвердить бронь
+        </button>
+        <button className="btn-danger px-3 py-1.5 text-xs" onClick={onReject} title="Бронь будет удалена, пользователь получит уведомление">
+          <X size={14} />
+          Отменить бронь
+        </button>
+      </div>
     </li>
   );
 }
